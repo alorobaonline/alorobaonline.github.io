@@ -333,14 +333,22 @@ async function archiveCoins(cfg) {
   const bad = /^(USDC|BUSD|TUSD|FDUSD|USDP|DAI|BTCDOM|DEFI|FOOTBALL|BLUEBIRD)/;
   const cand = [...new Set(syms)].filter(x => x.endsWith("USDT") && !ex.has(x) && !bad.test(x));
   const lastMonth = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
-  const h = x => crypto.createHash("sha1").update(x + (cfg.seed || "nexora")).digest("hex");
-  const out = [];
-  for (const x of cand.sort((a, b) => h(a) < h(b) ? -1 : 1)) {
-    if (out.length >= (cfg.limit || 100)) break;
-    const r = await fetch(`https://data.binance.vision/data/futures/um/monthly/klines/${x}/15m/${x}-15m-${lastMonth}.zip`, { method: "HEAD" }).catch(() => null);
-    if (r && r.ok) out.push(x);
-  }
-  return out;
+  const pick = async (list, seed, limit, skip) => {
+    const h = x => crypto.createHash("sha1").update(x + (seed || "nexora")).digest("hex");
+    const out = [];
+    for (const x of [...list].sort((a, b) => h(a) < h(b) ? -1 : 1)) {
+      if (out.length >= (limit || 100)) break;
+      if (skip && skip.has(x)) continue;
+      const r = await fetch(`https://data.binance.vision/data/futures/um/monthly/klines/${x}/15m/${x}-15m-${lastMonth}.zip`, { method: "HEAD" }).catch(() => null);
+      if (r && r.ok) out.push(x);
+    }
+    return out;
+  };
+  // excludeSamples: [{seed, limit}] = استبعد عيّنات أكوان سابقة (نفس الخوارزمية بالزبط) عشان الكون الجديد ما يتداخل معها
+  const skip = new Set();
+  for (const s of (cfg.excludeSamples || [])) for (const x of await pick(cand, s.seed, s.limit)) skip.add(x);
+  if (skip.size) console.log("excluded earlier samples:", skip.size);
+  return pick(cand, cfg.seed, cfg.limit, skip.size ? skip : null);
 }
 
 if (require.main === module) (async () => {
