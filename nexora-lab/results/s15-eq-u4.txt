@@ -1,0 +1,42 @@
+NEXORA LAB (GitHub) | s15-eq-u4 | 2026-12-01T06:45:23.102Z | hash=bc6cb4366b | engine=fbea3c86 | coins 0 | slots 10 | taker 0.05% maker 0.02% slip 0.01% | $200/trade | periods: train<2025-12-15, test<2026-08-16, fresh after
+# SELECTION (chosen on TRAIN only)
+none
+none
+# all variants by train net (taker): 
+
+## S15* بدون وقف أبعد من 15% | ⚪ صفقات قليلة (maker-entry ⚪ صفقات قليلة) | coins+all3 0/0
+تدريب: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | اختبار: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | جديدة: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$
+maker-entry: تدريب: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | اختبار: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | جديدة: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$
+quarters 0/0: 
+
+## S15* + منحنى أرباح 30ي PF≥1.0 | ⚪ صفقات قليلة (maker-entry ⚪ صفقات قليلة) | coins+all3 0/0
+تدريب: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | اختبار: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | جديدة: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$
+maker-entry: تدريب: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | اختبار: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | جديدة: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$
+quarters 0/0: 
+
+## S15* + منحنى أرباح 60ي PF≥1.0 | ⚪ صفقات قليلة (maker-entry ⚪ صفقات قليلة) | coins+all3 0/0
+تدريب: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | اختبار: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | جديدة: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$
+maker-entry: تدريب: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | اختبار: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | جديدة: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$
+quarters 0/0: 
+
+## S15* + منحنى أرباح 90ي PF≥1.0 | ⚪ صفقات قليلة (maker-entry ⚪ صفقات قليلة) | coins+all3 0/0
+تدريب: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | اختبار: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | جديدة: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$
+maker-entry: تدريب: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | اختبار: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | جديدة: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$
+quarters 0/0: 
+
+## S15* + منحنى أرباح 60ي PF≥1.1 | ⚪ صفقات قليلة (maker-entry ⚪ صفقات قليلة) | coins+all3 0/0
+تدريب: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | اختبار: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | جديدة: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$
+maker-entry: تدريب: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | اختبار: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | جديدة: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$
+quarters 0/0: 
+
+# ارتباط مع: S15* بدون وقف أبعد من 15% (أرباح شهرية) + لما يشتغلوا مع بعض
+لحالها: تدريب: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | اختبار: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | جديدة: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$
+S15* + منحنى أرباح 30ي PF≥1.0: ارتباط شهري 0.00 | بالشهور اللي S15* بدون وقف أبعد من 15% خسرت فيها (0) هاي ربحت بـ0
+  مع بعض: تدريب: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | اختبار: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | جديدة: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$
+S15* + منحنى أرباح 60ي PF≥1.0: ارتباط شهري 0.00 | بالشهور اللي S15* بدون وقف أبعد من 15% خسرت فيها (0) هاي ربحت بـ0
+  مع بعض: تدريب: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | اختبار: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | جديدة: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$
+S15* + منحنى أرباح 90ي PF≥1.0: ارتباط شهري 0.00 | بالشهور اللي S15* بدون وقف أبعد من 15% خسرت فيها (0) هاي ربحت بـ0
+  مع بعض: تدريب: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | اختبار: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | جديدة: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$
+S15* + منحنى أرباح 60ي PF≥1.1: ارتباط شهري 0.00 | بالشهور اللي S15* بدون وقف أبعد من 15% خسرت فيها (0) هاي ربحت بـ0
+  مع بعض: تدريب: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | اختبار: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$ | جديدة: n=0 +0.00$ PF0.00 win0% gross/t+0.00$ t0.0 DD0$
+
