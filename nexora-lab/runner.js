@@ -272,9 +272,23 @@ function applyBreadth(job, per) {
 // cluster = عدد العملات (مع العملة نفسها) اللي عندها صفقة خام من نفس الاستراتيجية بنفس الاتجاه ونفس شمعة الدخول (معروف لحظة الدخول: كلهم سكّروا بنفس الشمعة)
 // lossCool = تخطّى إشارة العملة إذا صفقتها السابقة طلعت بالوقف الأصلي (INIT_STOP) خلال آخر N شمعة 4 ساعات قبل الدخول
 // ملاحظة: الصفقة المتخطّاة ما بتحرّر العملة لإشارة ثانية خلال مدتها (تقريب محافظ — عدد صفقات أقل شوي من الحقيقي)
+// 01/12: eqF = { look: أيام, thr: PF, minN } — فلتر منحنى الأرباح: تخطّى صفقة إذا صفقات الاستراتيجية الأصلية (محفظة ظل بنفس الـslots وبكل العملات)
+// اللي سكّرت قبل الدخول بآخر look يوم عددها ≥ minN وPF تبعها < thr. ما في نظر للمستقبل: بس صفقات سكّرت (xTs ≤ وقت الدخول).
+function eqKeep(job, per, f) {
+  const P = Pmain(job), syms = Object.keys(per), rank = Object.fromEntries((job.coins || syms).map((c, i) => [c, i]));
+  const sh = E.portfolio(flatOf(per, f.from, P, rank), job.slots || 10).taken.map(t => ({ x: t.xTs, net: t.net })).sort((a, b) => a.x - b.x);
+  const L = f.eqF.look*DAY, thr = f.eqF.thr, minN = f.eqF.minN || 20; let st = { on: 0, off: 0 };
+  const keep = ts => { let gp = 0, gl = 0, n = 0;
+    for (let i = sh.length - 1; i >= 0; i--) { const t = sh[i]; if (t.x > ts) continue; if (t.x < ts - L) break; n++; if (t.net > 0) gp += t.net; else gl -= t.net; }
+    const ok = n < minN || (gl ? gp/gl : 99) >= thr; st[ok ? "on" : "off"]++; return ok; };
+  return { keep, st };
+}
 function applyPostF(job, per) {
   const syms = Object.keys(per), names = [];
   for (const f of job.postF) {
+    if (f.eqF) { const { keep, st } = eqKeep(job, per, f);   // لازم الصفقات تكون مرتبة حسب x (sh) — فحص بسيط بالـlog
+      for (const s of syms) { const D = per[s].D; per[s].raw[f.name] = (per[s].raw[f.from] || []).filter(t => keep(D.t0 + t.e*M15)); }
+      names.push(f.name); console.log("postF eqF", f.name, JSON.stringify(st)); continue; }
     const cnt = new Map();
     if (f.cluster) for (const s of syms) for (const t of (per[s].raw[f.from] || [])) { const k = (per[s].D.t0 + t.e*M15) + "|" + t.d; cnt.set(k, (cnt.get(k) || 0) + 1); }
     for (const s of syms) { const D = per[s].D, raw = per[s].raw[f.from] || [];
