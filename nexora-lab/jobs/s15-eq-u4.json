@@ -3,7 +3,7 @@
  "slots": 10,
  "notional": 200,
  "priority": 96,
- "note": "01/12 (daily run): PRE-REGISTERED before any result — EQUITY-CURVE filter on ⭐S15* (new idea, never tested). Why: S15* loses in clustered quarters (2025Q3, 2026Q3) and its TEST PF on the 3 out-of-sample universes is ~1.0 (u2 1.04, u3 1.02, u4 0.98). Rule: skip a new S15* trade when the S15* shadow portfolio (same coins, 10 slots, unfiltered) has >=20 trades CLOSED in the last L days before entry and their PF < thr (no lookahead: only exits <= entry time). Grid 4 rows: L=30/60/90 days with PF>=1.0, and L=60 with PF>=1.1. SELECTION: pick ONE row by TRAIN net on the 102 research coins (eq-r) only. ACCEPT if that row (a) on 102 coins: train & test PF>1.1, fresh not losing, PF above plain S15* on train AND test; and (b) on u2/u3/u4 (same row, no re-selection): test PF above plain S15* in >=2 of 3 and fresh not losing in >=2 of 3. Plateau check: report how many of the 4 rows beat plain S15* on test across all 4 universes. 4 rows x 4 universes = some lucky-row risk. Engine unchanged (filter in runner postF). [eq-u4]",
+ "note": "01/12 (daily run): PRE-REGISTERED before any result — EQUITY-CURVE filter on ⭐S15* (new idea, never tested). Why: S15* loses in clustered quarters (2025Q3, 2026Q3) and its TEST PF on the 3 out-of-sample universes is ~1.0 (u2 1.04, u3 1.02, u4 0.98). Rule: skip a new S15* trade when the S15* shadow portfolio (same coins, 10 slots, unfiltered) has >=20 trades CLOSED in the last L days before entry and their PF < thr (no lookahead: only exits <= entry time). Grid 4 rows: L=30/60/90 days with PF>=1.0, and L=60 with PF>=1.1. SELECTION: pick ONE row by TRAIN net on the 102 research coins (eq-r) only. ACCEPT if that row (a) on 102 coins: train & test PF>1.1, fresh not losing, PF above plain S15* on train AND test; and (b) on u2/u3/u4 (same row, no re-selection): test PF above plain S15* in >=2 of 3 and fresh not losing in >=2 of 3. Plateau check: report how many of the 4 rows beat plain S15* on test across all 4 universes. 4 rows x 4 universes = some lucky-row risk. Engine unchanged (filter in runner postF). [eq-u4] | rerun 01/12: archive ref month pinned to 2026-10 (same coins as u3/u4 before; first run got 0 coins because Nov monthly files were not published yet).",
  "strategies": [],
  "variants": [
   {
@@ -275,6 +275,7 @@
     "seed": "nexora-oos-1",
     "limit": 120
    }
-  ]
+  ],
+  "refMonth": "2026-10"
  }
 }

@@ -346,7 +346,12 @@ async function archiveCoins(cfg) {
   }
   const bad = /^(USDC|BUSD|TUSD|FDUSD|USDP|DAI|BTCDOM|DEFI|FOOTBALL|BLUEBIRD)/;
   const cand = [...new Set(syms)].filter(x => x.endsWith("USDT") && !ex.has(x) && !bad.test(x));
-  const lastMonth = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
+  // 01/12: refMonth = شهر المرجع (لازم العملة يكون إلها بيانات فيه) — بثبّت الكون مهما كان تاريخ التشغيل.
+  // بدونه: الشهر الماضي، وإذا ملفه الشهري لسا ما انرفع (أول أيام الشهر) → الشهر اللي قبله (كان بيرجع 0 عملات)
+  const mAgo = k => new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - k, 1)).toISOString().slice(0, 7);
+  let lastMonth = cfg.refMonth || mAgo(1);
+  if (!cfg.refMonth) { const r = await fetch(`https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/15m/BTCUSDT-15m-${lastMonth}.zip`, { method: "HEAD" }).catch(() => null); if (!(r && r.ok)) lastMonth = mAgo(2); }
+  console.log("archive ref month:", lastMonth);
   const pick = async (list, seed, limit, skip) => {
     const h = x => crypto.createHash("sha1").update(x + (seed || "nexora")).digest("hex");
     const out = [];
@@ -362,7 +367,9 @@ async function archiveCoins(cfg) {
   const skip = new Set();
   for (const s of (cfg.excludeSamples || [])) for (const x of await pick(cand, s.seed, s.limit)) skip.add(x);
   if (skip.size) console.log("excluded earlier samples:", skip.size);
-  return pick(cand, cfg.seed, cfg.limit, skip.size ? skip : null);
+  const out = await pick(cand, cfg.seed, cfg.limit, skip.size ? skip : null);
+  if (!out.length) throw new Error("archiveCoins: 0 coins (ref month " + lastMonth + ")");
+  return out;
 }
 
 if (require.main === module) (async () => {
