@@ -283,6 +283,16 @@ function eqKeep(job, per, f) {
     const ok = n < minN || (gl ? gp/gl : 99) >= thr; st[ok ? "on" : "off"]++; return ok; };
   return { keep, st };
 }
+// 02/12: major = { days: N, mode: "only"|"skip" } — «سحب سيولة كبيرة»: طرف السحب (أوطى low للونج / أعلى high للشورت بآخر 6 شمعات 4س قبل الدخول = 96 شمعة 15د،
+// بيغطي شمعة السحب لأن كسر الهيكل بيصير خلال 1..5 شمعات بعده) لازم يكون أوطى من كل الـlows (أعلى من كل الـhighs) بالـN يوم اللي قبله.
+// معروف لحظة الدخول (بس شموع قبل e). تاريخ ناقص = مش «كبير».
+function majorSweep(D, t, days) {
+  const e = t.e, w = 96, arr = t.d === 1 ? D.l : D.h, sd = t.d === 1 ? 1 : -1;
+  if (e - w - days*96 < 0) return false;
+  let j = e - w; for (let k = e - w; k < e; k++) if ((arr[j] - arr[k])*sd > 0) j = k;
+  for (let k = j - days*96; k < j; k++) if ((arr[k] - arr[j])*sd <= 0) return false;
+  return true;
+}
 function applyPostF(job, per) {
   const syms = Object.keys(per), names = [];
   for (const f of job.postF) {
@@ -294,6 +304,7 @@ function applyPostF(job, per) {
     for (const s of syms) { const D = per[s].D, raw = per[s].raw[f.from] || [];
       per[s].raw[f.name] = raw.filter((t, j) => {
         if (f.cluster) { const c = cnt.get((D.t0 + t.e*M15) + "|" + t.d) || 1; return f.cluster.mode === "only" ? c >= f.cluster.ge : c < f.cluster.ge; }
+        if (f.major) { const mj = majorSweep(D, t, f.major.days); return f.major.mode === "skip" ? !mj : mj; }
         if (f.lossCool) { const p = j > 0 ? raw[j-1] : null; return !(p && p.why === "INIT_STOP" && t.e - (p.x + 1) < f.lossCool*16); }
         return true; }); }
     names.push(f.name);
