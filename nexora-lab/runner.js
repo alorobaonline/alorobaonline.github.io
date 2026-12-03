@@ -67,9 +67,10 @@ async function funding(sym) {
     else if (m < lastM) break; }
   return out.sort((a, b) => a.t - b.t);
 }
-function buildD(rows) {
+// 03/12: phaseH = إزاحة بداية شموع الـ4س بالساعات (0..3) — فحص «هل الميزة حظ توقيت الشمعة؟». الافتراضي 0 = نفس السابق بالضبط.
+function buildD(rows, phaseH = 0) {
   const keys = [...rows.keys()].sort((a, b) => a - b); if (!keys.length) return null;
-  const t0 = Math.ceil(Math.max(keys[0], E.LAB_START) / H4) * H4;
+  const t0 = Math.ceil(Math.max(keys[0], E.LAB_START) / H4) * H4 + phaseH*4*M15;
   let n = Math.floor((keys[keys.length-1] - t0)/M15) + 1; n -= n % 16;
   if (n < 16*60) return null;
   const D = { t0, o: [], h: [], l: [], c: [], v: [] }; let prev = null;
@@ -89,14 +90,14 @@ function buildM5(rows, D) {   // شموع 5 دقايق (مع الفوليوم) �
   return m;
 }
 let BTC15REF = null;
-async function universe(coins, strats, withM5) {
+async function universe(coins, strats, withM5, phaseH = 0) {
   const per = {};
   { const q = [...coins]; await Promise.all(Array.from({ length: 8 }, async () => { while (q.length) { const sym = q.shift();   // تنزيل مسبق 8 عملات مع بعض (الكاش على القرص)
       try { await klines(sym, "15m"); if (withM5) await klines(sym, "5m"); await funding(sym); } catch (e) { console.log("prefetch fail", sym, e.message); } } })); }
   if (strats.some(s => s.btcF || s.rsF)) { E.setBtcRef(buildD(await klines("BTCUSDT", "15m"))); console.log("BTC filter ref loaded"); }
   BTC15REF = null; if (strats.some(s => /دايفرجنس|سحب سيولة/.test(s.name))) { const B = buildD(await klines("BTCUSDT", "15m")); BTC15REF = { t0: B.t0, l: B.l, h: B.h, c: B.c, o: B.o }; console.log("BTC15 ref loaded"); }
   for (const sym of coins) {
-    const rows = await klines(sym, "15m"), D = buildD(rows); if (!D) { console.log("skip", sym); continue; }
+    const rows = await klines(sym, "15m"), D = buildD(rows, phaseH); if (!D) { console.log("skip", sym); continue; }
     if (withM5) D.m5 = buildM5(await klines(sym, "5m"), D);
     const F = fixF(await funding(sym), D), inds = { 1: E.makeInd(D, 1), 4: E.makeInd(D, 4), 16: E.makeInd(D, 16) };
     for (const sp of strats) if (sp.mult && !inds[sp.mult]) inds[sp.mult] = E.makeInd(D, sp.mult);
@@ -411,7 +412,7 @@ if (require.main === module) (async () => {
   const t0 = Date.now();
   for (let { id, job, hash, rf } of todo) try {   // كل فحص: بس عملاته واستراتيجياته (أسرع)
     if (job.coinsFromArchive) { job.coins = await archiveCoins(job.coinsFromArchive); console.log("archive coins:", job.coins.length, job.coins.join(",")); }
-    const sub = await universe(job.coins, strats.filter(s => job.strategies.includes(s.name)), !!job.m5);
+    const sub = await universe(job.coins, strats.filter(s => job.strategies.includes(s.name)), !!job.m5, job.phaseH || 0);
     let body;
     if (job.breadth) { const nm = applyBreadth(job, sub); job = { ...job, strategies: nm, slots: job.slots }; }
     if (job.postF) { const nm = applyPostF(job, sub); job = { ...job, strategies: [...job.strategies, ...nm] }; }
@@ -442,4 +443,4 @@ if (require.main === module) (async () => {
   console.log("done in", ((Date.now() - t0)/1000).toFixed(0), "s");
 })().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { klines, funding, E, applyBreadth, applyPostF };
+module.exports = { klines, funding, E, applyBreadth, applyPostF, buildD };
