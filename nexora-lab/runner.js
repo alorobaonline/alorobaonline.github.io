@@ -294,6 +294,25 @@ function majorSweep(D, t, days) {
   for (let k = j - days*96; k < j; k++) if ((arr[k] - arr[j])*sd <= 0) return false;
   return true;
 }
+// 04/12: btcVol = { mode: "high"|"low", lookDays: 180 } — نظام تقلب السوق: ATR14 (Wilder) لشموع BTC 4س ÷ السعر (ATR%) بآخر شمعة 4س مسكّرة قبل الدخول،
+// مقارنة مع وسيط ATR% لآخر lookDays يوم (نفس الشمعة ضمنها). high = أعلى من الوسيط، low = أقل أو يساوي. بس شموع مسكّرة → ما في نظر للمستقبل.
+// بيانات BTC بتنزل من 200 يوم قبل LAB_START عشان النافذة تكون جاهزة من أول صفقة. صفقة بدون تاريخ كافي = ما بتنحسب بأي من الصفين.
+let BTCVOL = null;
+async function loadBtcVol(lookDays, rowsIn) {
+  const rows = rowsIn || await klines("BTCUSDT", "15m", E.LAB_START - 200*DAY), g = new Map();
+  for (const [t, r] of rows) { const k = Math.floor(t/H4)*H4, o = +r[1], h = +r[2], l = +r[3], c = +r[4], b = g.get(k);
+    if (!b) g.set(k, { t: k, o, h, l, c, ft: t, lt: t }); else { if (t < b.ft) { b.o = o; b.ft = t; } if (t > b.lt) { b.c = c; b.lt = t; } b.h = Math.max(b.h, h); b.l = Math.min(b.l, l); } }
+  const B = [...g.values()].sort((a, z) => a.t - z.t), atrp = new Array(B.length).fill(null); let atr = null;
+  for (let i = 1; i < B.length; i++) { const tr = Math.max(B[i].h - B[i].l, Math.abs(B[i].h - B[i-1].c), Math.abs(B[i].l - B[i-1].c));
+    atr = i < 14 ? null : (atr === null ? (() => { let s = 0; for (let j = i - 13; j <= i; j++) s += Math.max(B[j].h - B[j].l, Math.abs(B[j].h - B[j-1].c), Math.abs(B[j].l - B[j-1].c)); return s/14; })() : (atr*13 + tr)/14);
+    if (atr !== null) atrp[i] = atr/B[i].c; }
+  const W = lookDays*6, med = new Array(B.length).fill(null);
+  for (let i = 0; i < B.length; i++) { if (i - W + 1 < 0) continue; const w = []; for (let j = i - W + 1; j <= i; j++) if (atrp[j] !== null) w.push(atrp[j]);
+    if (w.length < W*0.9) continue; w.sort((a, z) => a - z); med[i] = w.length % 2 ? w[(w.length-1)/2] : (w[w.length/2-1] + w[w.length/2])/2; }
+  const idx = new Map(B.map((b, i) => [b.t, i]));
+  BTCVOL = { lookDays, at: ts => { const k = Math.floor(ts/H4)*H4 - H4, i = idx.get(k); if (i === undefined || atrp[i] === null || med[i] === null) return null; return atrp[i] > med[i] ? "high" : "low"; } };
+  console.log("btcVol loaded:", B.length, "4h bars, window", W);
+}
 function applyPostF(job, per) {
   const syms = Object.keys(per), names = [];
   for (const f of job.postF) {
@@ -305,6 +324,7 @@ function applyPostF(job, per) {
     for (const s of syms) { const D = per[s].D, raw = per[s].raw[f.from] || [];
       per[s].raw[f.name] = raw.filter((t, j) => {
         if (f.cluster) { const c = cnt.get((D.t0 + t.e*M15) + "|" + t.d) || 1; return f.cluster.mode === "only" ? c >= f.cluster.ge : c < f.cluster.ge; }
+        if (f.btcVol) { const r = BTCVOL.at(D.t0 + t.e*M15); return r !== null && r === f.btcVol.mode; }
         if (f.major) { const mj = majorSweep(D, t, f.major.days); return f.major.mode === "skip" ? !mj : mj; }
         if (f.lossCool) { const p = j > 0 ? raw[j-1] : null; return !(p && p.why === "INIT_STOP" && t.e - (p.x + 1) < f.lossCool*16); }
         return true; }); }
@@ -415,6 +435,7 @@ if (require.main === module) (async () => {
     const sub = await universe(job.coins, strats.filter(s => job.strategies.includes(s.name)), !!job.m5, job.phaseH || 0);
     let body;
     if (job.breadth) { const nm = applyBreadth(job, sub); job = { ...job, strategies: nm, slots: job.slots }; }
+    if (job.postF && job.postF.some(f => f.btcVol)) { const lk = job.postF.find(f => f.btcVol).btcVol.lookDays || 180; if (!BTCVOL || BTCVOL.lookDays !== lk) await loadBtcVol(lk); }
     if (job.postF) { const nm = applyPostF(job, sub); job = { ...job, strategies: [...job.strategies, ...nm] }; }
     if (job.derive) { const nm = applyDerive(job, sub); job = { ...job, strategies: [...job.strategies.filter(n => !/كل الإشارات/.test(n)), ...nm] }; }
     if (job.type === "confirm") {   // دمج: صفقة A بتنحسب بس إذا B فاتحة صفقة بنفس الاتجاه على نفس العملة لحظة الدخول
@@ -443,4 +464,4 @@ if (require.main === module) (async () => {
   console.log("done in", ((Date.now() - t0)/1000).toFixed(0), "s");
 })().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { klines, funding, E, applyBreadth, applyPostF, buildD };
+module.exports = { klines, funding, E, applyBreadth, applyPostF, buildD, loadBtcVol, btcVol: () => BTCVOL };
