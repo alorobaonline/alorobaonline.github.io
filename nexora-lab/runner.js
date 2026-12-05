@@ -313,6 +313,19 @@ async function loadBtcVol(lookDays, rowsIn) {
   BTCVOL = { lookDays, at: ts => { const k = Math.floor(ts/H4)*H4 - H4, i = idx.get(k); if (i === undefined || atrp[i] === null || med[i] === null) return null; return atrp[i] > med[i] ? "high" : "low"; } };
   console.log("btcVol loaded:", B.length, "4h bars, window", W);
 }
+// 05/12: volSweep = { ge: x } أو { lt: x } — فوليوم شمعة السحب: نفس شمعة طرف السحب تبع majorSweep (أوطى low للونج / أعلى high للشورت بآخر 96 شمعة 15د قبل الدخول)،
+// فوليوم شمعة الـ4س اللي فيها هالطرف (مجموع 16 شمعة 15د على شبكة 4س) ÷ متوسط فوليوم آخر 20 شمعة 4س قبلها. كله قبل e → ما في نظر للمستقبل.
+// شمعة ناقصة/فوليوم صفر بالمتوسط أو تاريخ ناقص = null → الصفقة ما بتنحسب بأي صف.
+function sweepVolR(D, t) {
+  const e = t.e, w = 96, arr = t.d === 1 ? D.l : D.h, sd = t.d === 1 ? 1 : -1;
+  if (e - w < 0) return null;
+  let j = e - w; for (let k = e - w; k < e; k++) if ((arr[j] - arr[k])*sd > 0) j = k;
+  const bs = j - Math.round(((D.t0 + j*M15) % H4)/M15), N = 20;
+  if (bs - N*16 < 0 || bs + 16 > e) return null;
+  let v = 0; for (let k = bs; k < bs + 16; k++) v += D.v[k];
+  let m = 0; for (let k = bs - N*16; k < bs; k++) m += D.v[k]; m /= N;
+  return m > 0 && v > 0 ? v/m : null;
+}
 function applyPostF(job, per) {
   const syms = Object.keys(per), names = [];
   for (const f of job.postF) {
@@ -325,6 +338,7 @@ function applyPostF(job, per) {
       per[s].raw[f.name] = raw.filter((t, j) => {
         if (f.cluster) { const c = cnt.get((D.t0 + t.e*M15) + "|" + t.d) || 1; return f.cluster.mode === "only" ? c >= f.cluster.ge : c < f.cluster.ge; }
         if (f.btcVol) { const r = BTCVOL.at(D.t0 + t.e*M15); return r !== null && r === f.btcVol.mode; }
+        if (f.volSweep) { const r = sweepVolR(D, t); return r !== null && (f.volSweep.ge !== undefined ? r >= f.volSweep.ge : r < f.volSweep.lt); }
         if (f.major) { const mj = majorSweep(D, t, f.major.days); return f.major.mode === "skip" ? !mj : mj; }
         if (f.lossCool) { const p = j > 0 ? raw[j-1] : null; return !(p && p.why === "INIT_STOP" && t.e - (p.x + 1) < f.lossCool*16); }
         return true; }); }
