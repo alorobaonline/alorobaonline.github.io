@@ -326,6 +326,13 @@ function sweepVolR(D, t) {
   let m = 0; for (let k = bs - N*16; k < bs; k++) m += D.v[k]; m /= N;
   return m > 0 && v > 0 ? v/m : null;
 }
+// 05/12 (2): liq = { ge: $ } أو { lt: $ } — سيولة العملة لحظة الدخول: متوسط حجم التداول اليومي بالدولار (مجموع فوليوم×إغلاق لشموع 15د) لآخر 30 يوم قبل e.
+// كله قبل e → ما في نظر للمستقبل. أقل من 30 يوم تاريخ أو شموع ناقصة أكتر من 10% = null → الصفقة ما بتنحسب بأي صف.
+function liqUsd(D, t) {
+  const e = t.e, W = 30*96; if (e - W < 0) return null;
+  let s = 0, z = 0; for (let k = e - W; k < e; k++) { if (D.v[k] > 0) s += D.v[k]*D.c[k]; else z++; }
+  return z > W*0.1 ? null : s/30;
+}
 function applyPostF(job, per) {
   const syms = Object.keys(per), names = [];
   for (const f of job.postF) {
@@ -339,6 +346,7 @@ function applyPostF(job, per) {
         if (f.cluster) { const c = cnt.get((D.t0 + t.e*M15) + "|" + t.d) || 1; return f.cluster.mode === "only" ? c >= f.cluster.ge : c < f.cluster.ge; }
         if (f.btcVol) { const r = BTCVOL.at(D.t0 + t.e*M15); return r !== null && r === f.btcVol.mode; }
         if (f.volSweep) { const r = sweepVolR(D, t); return r !== null && (f.volSweep.ge !== undefined ? r >= f.volSweep.ge : r < f.volSweep.lt); }
+        if (f.liq) { const q = liqUsd(D, t); return q !== null && (f.liq.ge !== undefined ? q >= f.liq.ge : q < f.liq.lt); }
         if (f.major) { const mj = majorSweep(D, t, f.major.days); return f.major.mode === "skip" ? !mj : mj; }
         if (f.lossCool) { const p = j > 0 ? raw[j-1] : null; return !(p && p.why === "INIT_STOP" && t.e - (p.x + 1) < f.lossCool*16); }
         return true; }); }
