@@ -333,6 +333,16 @@ function liqUsd(D, t) {
   let s = 0, z = 0; for (let k = e - W; k < e; k++) { if (D.v[k] > 0) s += D.v[k]*D.c[k]; else z++; }
   return z > W*0.1 ? null : s/30;
 }
+// 06/12: age = { ge: أيام } أو { lt: أيام } — عمر العملة على بايننس فيوتشر لحظة الدخول = وقت الدخول − أول شمعة 15د بالأرشيف.
+// الأرشيف بيتحمّل من 400 يوم قبل LAB_START: إذا العملة كان إلها بيانات من وقتها → «قديمة» (عمرها ≥ 400 يوم عند أول صفقة ممكنة).
+// تاريخ الإدراج معروف قبل الدخول → ما في نظر للمستقبل. كل صفقة بتنحسب بصف واحد بالزبط (ما في null).
+let LIST_TS = {};
+async function loadListing(syms) {
+  const from = E.LAB_START - 400*DAY;
+  for (const s of syms) { const rows = await klines(s, "15m", from); let first = Infinity; for (const k of rows.keys()) if (k < first) first = k;
+    LIST_TS[s] = first <= from + DAY ? -Infinity : first; }
+  console.log("listing ts:", JSON.stringify(Object.fromEntries(Object.entries(LIST_TS).map(([s, t]) => [s, isFinite(t) ? new Date(t).toISOString().slice(0, 10) : "old"]))));
+}
 function applyPostF(job, per) {
   const syms = Object.keys(per), names = [];
   for (const f of job.postF) {
@@ -346,6 +356,7 @@ function applyPostF(job, per) {
         if (f.cluster) { const c = cnt.get((D.t0 + t.e*M15) + "|" + t.d) || 1; return f.cluster.mode === "only" ? c >= f.cluster.ge : c < f.cluster.ge; }
         if (f.btcVol) { const r = BTCVOL.at(D.t0 + t.e*M15); return r !== null && r === f.btcVol.mode; }
         if (f.volSweep) { const r = sweepVolR(D, t); return r !== null && (f.volSweep.ge !== undefined ? r >= f.volSweep.ge : r < f.volSweep.lt); }
+        if (f.age) { const a = (D.t0 + t.e*M15 - LIST_TS[s])/DAY; return f.age.ge !== undefined ? a >= f.age.ge : a < f.age.lt; }
         if (f.liq) { const q = liqUsd(D, t); return q !== null && (f.liq.ge !== undefined ? q >= f.liq.ge : q < f.liq.lt); }
         if (f.major) { const mj = majorSweep(D, t, f.major.days); return f.major.mode === "skip" ? !mj : mj; }
         if (f.lossCool) { const p = j > 0 ? raw[j-1] : null; return !(p && p.why === "INIT_STOP" && t.e - (p.x + 1) < f.lossCool*16); }
@@ -458,6 +469,7 @@ if (require.main === module) (async () => {
     let body;
     if (job.breadth) { const nm = applyBreadth(job, sub); job = { ...job, strategies: nm, slots: job.slots }; }
     if (job.postF && job.postF.some(f => f.btcVol)) { const lk = job.postF.find(f => f.btcVol).btcVol.lookDays || 180; if (!BTCVOL || BTCVOL.lookDays !== lk) await loadBtcVol(lk); }
+    if (job.postF && job.postF.some(f => f.age)) await loadListing(Object.keys(sub));
     if (job.postF) { const nm = applyPostF(job, sub); job = { ...job, strategies: [...job.strategies, ...nm] }; }
     if (job.derive) { const nm = applyDerive(job, sub); job = { ...job, strategies: [...job.strategies.filter(n => !/كل الإشارات/.test(n)), ...nm] }; }
     if (job.type === "confirm") {   // دمج: صفقة A بتنحسب بس إذا B فاتحة صفقة بنفس الاتجاه على نفس العملة لحظة الدخول
