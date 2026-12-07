@@ -367,6 +367,48 @@ function applyPostF(job, per) {
   return names;
 }
 
+// ---------- 07/12: placebo — هل إشارة ⭐S15 (سحب + كسر هيكل) فيها معلومة، ولا الربح من فلتر الترند وطريقة الخروج بس؟ (المحرك ما تغيّر) ----------
+// job.placebo = { from, R, hold, draws, skip: [عملات ما بتنحسب] } — بدون حد slots. لكل صفقة حقيقية: دخول بديل بنفس العملة والاتجاه، مزاح عشوائياً 6..180 شمعة 4س
+// (قبل أو بعد، بنفس الفترة تدريب/اختبار/جديدة)، لازم يمرق بنفس فلتر EMA200، وقفه بنفس عدد الـATR، ونفس الهدف والمدة ونفس حد 15%.
+// الإزاحة بتتحدد من (السحبة، وقت الدخول، الاتجاه) مش من العملة → الصفقات اللي فاتت مع بعض بتضل مع بعض، ونفس الإزاحات بكل الأكوان (فينا نجمعهم بعدين).
+function rng32(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0)/4294967296; }; }
+function simEntry(I, k, d, risk, R, hold) {   // نفس ترتيب خروج S15.run: فجوة وقف ← وقف ← فجوة هدف ← هدف ← وقت
+  const en = I.O[k], stop = en - d*risk, tgt = en + d*R*risk;
+  for (let j = k; j < I.n; j++) { const o = I.O[j], end = (raw, why) => ({ d, e: k*16, x: j*16 + 15, rawIn: en, rawOut: raw, why, open: false });
+    if (d*(o - stop) <= 0) return end(o, "INIT_STOP");
+    if (d === 1 ? I.L[j] <= stop : I.H[j] >= stop) return end(stop, "INIT_STOP");
+    if (d*(o - tgt) >= 0) return end(o, "TARGET");
+    if (d === 1 ? I.H[j] >= tgt : I.L[j] <= tgt) return end(tgt, "TARGET");
+    if (j - k + 1 >= hold) return end(I.C[j], "TIME"); }
+  return null;
+}
+function jobPlacebo(job, per) {
+  const c = job.placebo, P = Pmain(job), B = c.draws || 300, skip = new Set(c.skip || []), S15x = vm.runInContext("S15", ctx);
+  const mk = () => [0, 1, 2].map(() => ({ n: 0, g: 0, net: 0, gp: 0, gl: 0 })), real = mk(), draws = Array.from({ length: B }, mk), weeks = [{}, {}, {}];
+  const gOf = t => t.d*(t.rawOut - t.rawIn)/t.rawIn*P.notional;
+  const add = (a, g, net) => { a.n++; a.g += g; a.net += net; if (net > 0) a.gp += net; else a.gl -= net; };
+  let bad = 0, tot = 0, miss = 0, coins = 0;
+  for (const s of Object.keys(per)) { if (skip.has(s)) continue; coins++;
+    const { D, F, I16: I, raw } = per[s], Q = S15x.prepare(I), end = I.n - c.hold;
+    for (const t of raw[c.from] || []) { const k = t.e/16, risk = Math.abs(t.rawIn - t.stop), a0 = Q.atr[k-1]; if (k > end || !a0) continue;
+      const z = simEntry(I, k, t.d, risk, c.R, c.hold); tot++; if (!z || z.x !== t.x || z.why !== t.why || Math.abs(z.rawOut - t.rawOut) > 1e-9*t.rawOut) bad++;   // لازم 0: محاكي الخروج = المحرك
+      const eTs = D.t0 + t.e*M15, p = E.periodOf(eTs), m = E.money(t, D, P, F, 0), g = gOf(t); add(real[p], g, m.net);
+      const w = Math.floor(eTs/(7*DAY)), W = weeks[p][w] || (weeks[p][w] = [0, 0, 0]); W[0]++; W[1] += g; W[2] += m.net;
+      for (let b = 0; b < B; b++) { const rnd = rng32(Math.imul(Math.floor(eTs/H4), 73856093) ^ Math.imul(b + 1, 19349663) ^ (t.d === 1 ? 0 : 83492791)); let ok = false;
+        for (let q = 0; q < 60 && !ok; q++) { const sh = (6 + Math.floor(rnd()*175))*(rnd() < 0.5 ? -1 : 1), k2 = k + sh;
+          if (k2 < 200 || k2 > end || Q.ema[k2-1] === null || (I.C[k2-1] - Q.ema[k2-1])*t.d <= 0 || E.periodOf(D.t0 + k2*H4) !== p) continue;
+          const r2 = risk/a0*Q.atr[k2-1]; if (!(r2 > 0) || r2/I.O[k2] > 0.15) continue;
+          const y = simEntry(I, k2, t.d, r2, c.R, c.hold); if (!y) continue;
+          add(draws[b][p], gOf(y), E.money(y, D, P, F, 0).net); ok = true; }
+        if (!ok) miss++; } } }
+  const av = (a, f) => a.n ? a[f]/a.n : 0, lines = [`# PLACEBO ${c.from} | بدون حد slots | ${coins} coins | draws ${B} | simulator mismatches ${bad}/${tot} (لازم 0) | placebo بدون بديل ${miss}`];
+  E.PERIODS.forEach((nm, p) => { for (const f of ["g", "net"]) { const d = draws.map(x => av(x[p], f)).sort((a, b) => a - b), r = av(real[p], f);
+    lines.push(`${nm} ${f === "g" ? "gross/t" : "net/t"}: حقيقي ${f2(r)}$ (n=${real[p].n} PF${pfS(real[p].gl ? real[p].gp/real[p].gl : 0)}) | عشوائي وسط ${f2(d[B >> 1])}$ [5% ${f2(d[Math.floor(B*.05)])} .. 95% ${f2(d[Math.floor(B*.95)])}] | p=${((1 + d.filter(x => x >= r).length)/(B + 1)).toFixed(3)}`); } });
+  const r3 = x => +x.toFixed(3);
+  lines.push("POOL " + JSON.stringify({ real: real.map(a => [a.n, r3(a.g), r3(a.net), r3(a.gp), r3(a.gl)]), draws: draws.map(x => x.map(a => [a.n, r3(a.g), r3(a.net)])), weeks: weeks.map(w => Object.entries(w).map(([k, v]) => [+k, v[0], r3(v[1]), r3(v[2])])) }), "");
+  return lines.join("\n");
+}
+
 // ---------- نوع 2: اختيار متحرك (شغّل اللي شغال) ----------
 function jobRolling(job, per, coins) {
   const P = Pmain(job), rank = Object.fromEntries(coins.map((c, i) => [c, i])), now = Math.max(...Object.values(per).map(x => x.D.t0 + x.D.c.length*M15));
@@ -479,6 +521,7 @@ if (require.main === module) (async () => {
           r[nm] = (r[A] || []).filter(a => bt.some(b => b.d === a.d && b.e <= a.e && a.e <= b.x)); } }
       body = jobMulti({ ...job, strategies: [...new Set(job.pairs.flatMap(p => p))].concat(names), select: true, selectOnly: names }, sub, job.coins);
     } else body = job.type === "rolling" ? jobRolling(job, sub, job.coins) : jobMulti(job, sub, job.coins);
+    if (job.placebo) body += "\n" + jobPlacebo(job, sub);
     const head = `NEXORA LAB (GitHub) | ${id} | ${new Date().toISOString()} | hash=${hash} | engine=${engineHash} | coins ${Object.keys(sub).length} | slots ${job.slots || 10} | taker 0.05% maker 0.02% slip 0.01% | $${job.notional || 200}/trade | periods: train<${new Date(E.LAB_SPLIT).toISOString().slice(0,10)}, test<${new Date(E.LAB_END).toISOString().slice(0,10)}, fresh after\n`;
     fs.writeFileSync(rf, head + body + "\n"); console.log("wrote", rf);
     if (job.type !== "rolling" && LAST_SUM) {   // ملخص للمنصة: حكم كل استراتيجية
@@ -498,4 +541,4 @@ if (require.main === module) (async () => {
   console.log("done in", ((Date.now() - t0)/1000).toFixed(0), "s");
 })().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { klines, funding, E, applyBreadth, applyPostF, buildD, loadBtcVol, btcVol: () => BTCVOL };
+module.exports = { jobPlacebo, jobMulti, klines, funding, E, applyBreadth, applyPostF, buildD, loadBtcVol, btcVol: () => BTCVOL };
