@@ -1,0 +1,173 @@
+{
+ "type": "multi",
+ "slots": 10,
+ "notional": 200,
+ "priority": 99,
+ "note": "09/12 (daily run): NEW IDEA, PRE-REGISTERED before any result. Why: the pooled placebo (r+u2..u5, 07/12) shows the S15* entry carries information on TRAIN (p=0.003) but NOT on TEST (p=0.22) or FRESH (p=0.65), and every S15* filter/management tweak tried (session, weekend, BTC vol, liquidity, age, equity curve, trail, BE...) failed on the random universes. So instead of another S15* filter: a market-NEUTRAL 4h-data portfolio rule that does not depend on the S15 signal, as a possible diversifier. RULE: every Monday 00:00 UTC rank all coins of the universe by their return over the last L days (closed 4h/15m closes before entry only), go LONG the top 5 and SHORT the bottom 5 ($200 each = 10 slots, same capital as S15*), enter at Monday open, exit at the close of the last bar before next Monday (taker+slip both sides, funding counted). Coin needs >= max(L,14)+1 days of data and volume in the last week. 4 rows declared now: XS-MOM L=7d / 14d / 28d and XS-REV L=3d (short-term reversal = long the losers, short the winners). DECISION RULE (fixed now): pick ONE row by POOLED TRAIN net over r+u2+u3+u4+u5 (taker). It PASSES only if (1) pooled train AND test PF>1.1 and fresh not losing, (2) test PF>1 on at least 4 of the 5 universes, (3) test gross/trade >= 0.5$ (fees ~0.24$ round trip on 200$, plus weekly funding), (4) for a MOM row: the neighbouring lookback row(s) also have pooled train and test PF>1 (plateau). Portfolio with S15* (own accounts) is information only. Caveats: 4 rows = some lucky-row risk; archive universes (u3-u5) only contain coins still trading in 2026-10 (survivorship: coins that died are missing, which hurts shorts of losers and helps longs); top/bottom 5 of ~100 is concentrated; all universes share the same calendar so they are not independent; r is the research set. Gross/trade is reported vs ~0.2$ fees. [r]",
+ "strategies": [],
+ "variants": [
+  {
+   "base": "S15 Sweep+MSS V2 4h",
+   "R": 2.5,
+   "hold": 40,
+   "sb": 0.25,
+   "maxRisk": 0.15,
+   "name": "S15* بدون وقف أبعد من 15%"
+  }
+ ],
+ "xs": [
+  {
+   "name": "XS-MOM 7d",
+   "look": 7,
+   "K": 5
+  },
+  {
+   "name": "XS-MOM 14d",
+   "look": 14,
+   "K": 5
+  },
+  {
+   "name": "XS-MOM 28d",
+   "look": 28,
+   "K": 5
+  },
+  {
+   "name": "XS-REV 3d",
+   "look": 3,
+   "K": 5,
+   "rev": 1
+  }
+ ],
+ "selectOnly": [
+  "XS-MOM 7d",
+  "XS-MOM 14d",
+  "XS-MOM 28d",
+  "XS-REV 3d"
+ ],
+ "corrWith": "S15* بدون وقف أبعد من 15%",
+ "portGroups": [
+  [
+   "S15* بدون وقف أبعد من 15%"
+  ],
+  [
+   "S15* بدون وقف أبعد من 15%",
+   "XS-MOM 7d"
+  ],
+  [
+   "S15* بدون وقف أبعد من 15%",
+   "XS-MOM 14d"
+  ],
+  [
+   "S15* بدون وقف أبعد من 15%",
+   "XS-MOM 28d"
+  ],
+  [
+   "S15* بدون وقف أبعد من 15%",
+   "XS-REV 3d"
+  ]
+ ],
+ "coins": [
+  "BTCUSDT",
+  "ETHUSDT",
+  "SOLUSDT",
+  "XRPUSDT",
+  "DOGEUSDT",
+  "BNBUSDT",
+  "ADAUSDT",
+  "TRXUSDT",
+  "LINKUSDT",
+  "AVAXUSDT",
+  "SUIUSDT",
+  "1000PEPEUSDT",
+  "WLDUSDT",
+  "LTCUSDT",
+  "BCHUSDT",
+  "DOTUSDT",
+  "NEARUSDT",
+  "APTUSDT",
+  "ARBUSDT",
+  "OPUSDT",
+  "UNIUSDT",
+  "AAVEUSDT",
+  "ETCUSDT",
+  "FILUSDT",
+  "ATOMUSDT",
+  "INJUSDT",
+  "TIAUSDT",
+  "SEIUSDT",
+  "ENAUSDT",
+  "ONDOUSDT",
+  "JUPUSDT",
+  "WIFUSDT",
+  "1000BONKUSDT",
+  "1000SHIBUSDT",
+  "TONUSDT",
+  "HBARUSDT",
+  "XLMUSDT",
+  "ICPUSDT",
+  "RENDERUSDT",
+  "FETUSDT",
+  "TAOUSDT",
+  "STXUSDT",
+  "IMXUSDT",
+  "GALAUSDT",
+  "SANDUSDT",
+  "MANAUSDT",
+  "AXSUSDT",
+  "CRVUSDT",
+  "LDOUSDT",
+  "PENDLEUSDT",
+  "RUNEUSDT",
+  "KAVAUSDT",
+  "ZECUSDT",
+  "TRUMPUSDT",
+  "HYPEUSDT",
+  "AKEUSDT",
+  "PUMPUSDT",
+  "ASTERUSDT",
+  "SHELLUSDT",
+  "SOPHUSDT",
+  "EVAAUSDT",
+  "ORDIUSDT",
+  "1000SATSUSDT",
+  "NOTUSDT",
+  "PEOPLEUSDT",
+  "POPCATUSDT",
+  "BOMEUSDT",
+  "ETHFIUSDT",
+  "EIGENUSDT",
+  "ZROUSDT",
+  "STRKUSDT",
+  "DYDXUSDT",
+  "GMXUSDT",
+  "COMPUSDT",
+  "SNXUSDT",
+  "1INCHUSDT",
+  "ALGOUSDT",
+  "EGLDUSDT",
+  "THETAUSDT",
+  "VETUSDT",
+  "XTZUSDT",
+  "KASUSDT",
+  "1000FLOKIUSDT",
+  "JASMYUSDT",
+  "CHZUSDT",
+  "APEUSDT",
+  "BLURUSDT",
+  "MEMEUSDT",
+  "TURBOUSDT",
+  "PNUTUSDT",
+  "VIRTUALUSDT",
+  "MOVEUSDT",
+  "KAITOUSDT",
+  "BERAUSDT",
+  "IPUSDT",
+  "WLFIUSDT",
+  "XMRUSDT",
+  "ENSUSDT",
+  "GRTUSDT",
+  "ARUSDT",
+  "SUSHIUSDT",
+  "CAKEUSDT"
+ ]
+}

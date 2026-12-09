@@ -367,7 +367,43 @@ function applyPostF(job, per) {
   return names;
 }
 
-// ---------- 07/12: placebo — هل إشارة ⭐S15 (سحب + كسر هيكل) فيها معلومة، ولا الربح من فلتر الترند وطريقة الخروج بس؟ (المحرك ما تغيّر) ----------
+// ---------- 09/12: زخم مقطعي (cross-sectional) أسبوعي، محايد للسوق — فكرة جديدة ما بتلمس المحرك ----------
+// job.xs = [{ name, look (أيام), K, rev }] · كل اثنين 00:00 UTC: ترتيب العملات حسب عائد آخر look يوم (إغلاقات مسكّرة قبل الدخول بس)،
+// لونج أعلى K وشورت أدنى K (rev = بالعكس)، دخول على فتح شمعة الاثنين، خروج على إغلاق آخر شمعة قبل الاثنين الجاي (TIME = taker + انزلاق).
+// العملة لازم يكون إلها ≥ max(look,14)+1 يوم بيانات قبل الدخول وفوليوم بآخر أسبوع. إذا بياناتها خلصت بنص الأسبوع → خروج على آخر شمعة (بدون نظر للمستقبل).
+// آخر أسبوع ما خلص (لكل الكون) ما بينحسب. التمويل بينحسب من money() زي أي صفقة.
+const WEEK = 7*DAY;
+function applyXS(job, per) {
+  const syms = Object.keys(per), names = [];
+  const end = Math.max(...syms.map(s => per[s].D.t0 + per[s].D.c.length*M15));
+  const start = Math.min(...syms.map(s => per[s].D.t0));
+  const mon0 = Math.ceil((start - 4*DAY)/WEEK)*WEEK + 4*DAY;   // الإبوك خميس → الاثنين = 4 أيام بعد مضاعفات الأسبوع
+  for (const cfg of job.xs) {
+    const K = cfg.K || 5, L = cfg.look*96, need = Math.max(cfg.look, 14)*96 + 96;
+    for (const s of syms) per[s].raw[cfg.name] = [];
+    let weeks = 0;
+    for (let T = mon0; T + WEEK <= end; T += WEEK) {
+      const c = [];
+      for (const s of syms) { const D = per[s].D, i = (T - D.t0)/M15;
+        if (!Number.isInteger(i) || i < need || i >= D.c.length) continue;
+        let vol = 0; for (let k = i - 672; k < i; k++) vol += D.v[k]; if (!(vol > 0)) continue;
+        const r = D.c[i-1]/D.c[i-1-L] - 1; if (!isFinite(r)) continue;
+        c.push({ s, r, i }); }
+      if (c.length < 4*K) continue;
+      c.sort((a, z) => (z.r - a.r) || (a.s < z.s ? -1 : 1));   // الأعلى أول
+      const top = c.slice(0, K), bot = c.slice(-K);
+      const put = (x, d) => { const D = per[x.s].D, xi = Math.min(x.i + 672, D.c.length) - 1;
+        per[x.s].raw[cfg.name].push({ d, e: x.i, x: xi, rawIn: D.o[x.i], rawOut: D.c[xi], why: "TIME" }); };
+      for (const x of top) put(x, cfg.rev ? -1 : 1);
+      for (const x of bot) put(x, cfg.rev ? 1 : -1);
+      weeks++;
+    }
+    names.push(cfg.name); console.log("xs", cfg.name, "weeks", weeks);
+  }
+  return names;
+}
+
+// ---------- 07/12: placebo —هل إشارة ⭐S15 (سحب + كسر هيكل) فيها معلومة، ولا الربح من فلتر الترند وطريقة الخروج بس؟ (المحرك ما تغيّر) ----------
 // job.placebo = { from, R, hold, draws, skip: [عملات ما بتنحسب] } — بدون حد slots. لكل صفقة حقيقية: دخول بديل بنفس العملة والاتجاه، مزاح عشوائياً 6..180 شمعة 4س
 // (قبل أو بعد، بنفس الفترة تدريب/اختبار/جديدة)، لازم يمرق بنفس فلتر EMA200، وقفه بنفس عدد الـATR، ونفس الهدف والمدة ونفس حد 15%.
 // الإزاحة بتتحدد من (السحبة، وقت الدخول، الاتجاه) مش من العملة → الصفقات اللي فاتت مع بعض بتضل مع بعض، ونفس الإزاحات بكل الأكوان (فينا نجمعهم بعدين).
@@ -513,6 +549,7 @@ if (require.main === module) (async () => {
     if (job.postF && job.postF.some(f => f.btcVol)) { const lk = job.postF.find(f => f.btcVol).btcVol.lookDays || 180; if (!BTCVOL || BTCVOL.lookDays !== lk) await loadBtcVol(lk); }
     if (job.postF && job.postF.some(f => f.age)) await loadListing(Object.keys(sub));
     if (job.postF) { const nm = applyPostF(job, sub); job = { ...job, strategies: [...job.strategies, ...nm] }; }
+    if (job.xs) { const nm = applyXS(job, sub); job = { ...job, strategies: [...job.strategies, ...nm] }; }
     if (job.derive) { const nm = applyDerive(job, sub); job = { ...job, strategies: [...job.strategies.filter(n => !/كل الإشارات/.test(n)), ...nm] }; }
     if (job.type === "confirm") {   // دمج: صفقة A بتنحسب بس إذا B فاتحة صفقة بنفس الاتجاه على نفس العملة لحظة الدخول
       const names = [];
@@ -541,4 +578,4 @@ if (require.main === module) (async () => {
   console.log("done in", ((Date.now() - t0)/1000).toFixed(0), "s");
 })().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { jobPlacebo, jobMulti, klines, funding, E, applyBreadth, applyPostF, buildD, loadBtcVol, btcVol: () => BTCVOL };
+module.exports = { applyXS, jobPlacebo, jobMulti, klines, funding, E, applyBreadth, applyPostF, buildD, loadBtcVol, btcVol: () => BTCVOL };
