@@ -368,7 +368,7 @@ function applyPostF(job, per) {
 }
 
 // ---------- 09/12: زخم مقطعي (cross-sectional) أسبوعي، محايد للسوق — فكرة جديدة ما بتلمس المحرك ----------
-// job.xs = [{ name, look (أيام), K, rev }] · كل اثنين 00:00 UTC: ترتيب العملات حسب عائد آخر look يوم (إغلاقات مسكّرة قبل الدخول بس)،
+// job.xs = [{ name, look (أيام), K, rev, by }] · by:"fund" (11/12) = ترتيب حسب مجموع التمويل بدل العائد (rev:1 → شورت الأعلى تمويلاً) · كل اثنين 00:00 UTC: ترتيب العملات حسب عائد آخر look يوم (إغلاقات مسكّرة قبل الدخول بس)،
 // لونج أعلى K وشورت أدنى K (rev = بالعكس)، دخول على فتح شمعة الاثنين، خروج على إغلاق آخر شمعة قبل الاثنين الجاي (TIME = taker + انزلاق).
 // العملة لازم يكون إلها ≥ max(look,14)+1 يوم بيانات قبل الدخول وفوليوم بآخر أسبوع. إذا بياناتها خلصت بنص الأسبوع → خروج على آخر شمعة (بدون نظر للمستقبل).
 // آخر أسبوع ما خلص (لكل الكون) ما بينحسب. التمويل بينحسب من money() زي أي صفقة.
@@ -387,7 +387,13 @@ function applyXS(job, per) {
       for (const s of syms) { const D = per[s].D, i = (T - D.t0)/M15;
         if (!Number.isInteger(i) || i < need || i >= D.c.length) continue;
         let vol = 0; for (let k = i - 672; k < i; k++) vol += D.v[k]; if (!(vol > 0)) continue;
-        const r = D.c[i-1]/D.c[i-1-L] - 1; if (!isFinite(r)) continue;
+        let r;
+        if (cfg.by === "fund") {   // 11/12: تمويل — مجموع التمويل المدفوع بآخر look يوم (أحداث t < T بس؛ المجموع مش المتوسط لأنه في عملات كل 4س وعملات كل 8س)
+          const F = per[s].F, lo = T - cfg.look*DAY; let sm = 0, nf = 0, first = null, last = null;   // لازم تغطية كاملة: أول حدث ≤ lo+12س، آخر حدث ≥ T−12س، ≥ 2·look حدث
+          for (let q = F.length - 1; q >= 0; q--) { const f = F[q]; if (f.t >= T) continue; if (f.t < lo) break; sm += f.rate; nf++; if (last === null) last = f.t; first = f.t; }
+          if (nf < 2*cfg.look || first > lo + DAY/2 || last < T - DAY/2) continue; r = sm;
+        } else r = D.c[i-1]/D.c[i-1-L] - 1;
+        if (!isFinite(r)) continue;
         c.push({ s, r, i }); }
       if (c.length < 4*K) continue;
       c.sort((a, z) => (z.r - a.r) || (a.s < z.s ? -1 : 1));   // الأعلى أول
