@@ -1,0 +1,42 @@
+{
+ "type": "multi",
+ "slots": 200,
+ "notional": 200,
+ "priority": 99,
+ "note": "12/12 (daily run): NEW IDEA, PRE-REGISTERED before any result. Why: S15* failed the pooled 5-universe test (test PF ~1.00) and on 06/12 S15* faded on the random universes that hold many 2025-26 listings; weekly momentum/reversal (09/12) and funding carry (11/12) failed. A different, documented mechanism never tested here: NEW-LISTING DECAY - freshly listed perps (low float, unlock and airdrop selling, hype fading) tend to fall in their first weeks. RULE (runner listShort, engine unchanged): universe = every Binance USDT-M perp in the data.binance.vision archive that has a 15m file for the reference month 2026-10 (alive) and NO file for 2024-07 (listed after it); a coin counts only if its first archive 15m bar is >= LAB_START+1 day (listed inside the lab window, so the listing time is known at entry, no lookahead). SHORT $200 at the open of the first 4h bar (00:00 UTC grid) at or after listing + WAIT days, no stop, exit at the close of the last 15m bar after HOLD days (TIME exit: taker + slip both sides), funding paid/received counted in net. A trade whose full HOLD window is not yet in the data is not counted. Slots 200 (every listing is taken; each trade is independent $200). Rows: PRIMARY = LIST-SHORT w3 h28 (fixed now, no selection). Neighbours: w1 h28, w7 h28, w3 h14. Control (information): BTC short over exactly the same entry/exit windows as the primary. ACCEPT only if: primary train AND test PF>1.1, fresh not losing, primary test net > BTC-control test net (otherwise it is only market beta), AND at least 2 of the 3 neighbours have train AND test PF>1. Caveats: the universe is survivorship-biased AGAINST the idea (coins delisted before 2026-10, which mostly collapsed, are missing); a few renamed/migrated symbols may look 'new'; no stop means single coins that pump 3-5x can lose $400-800 each (that is real risk and stays in PF/DD); trades overlap in time and share one market path, so the t-stat overstates independence; 4 rows = small multiple-testing risk; gross/trade vs ~0.24$ fees+slip on $200 is reported. [sha256 of RULE: 755e3daa40c14723]",
+ "strategies": [],
+ "variants": [],
+ "listShort": [
+  {
+   "name": "LIST-SHORT w3 h28",
+   "wait": 3,
+   "hold": 28,
+   "btcCtl": "BTC شورت بنفس النوافذ (مقارنة)"
+  },
+  {
+   "name": "LIST-SHORT w1 h28",
+   "wait": 1,
+   "hold": 28
+  },
+  {
+   "name": "LIST-SHORT w7 h28",
+   "wait": 7,
+   "hold": 28
+  },
+  {
+   "name": "LIST-SHORT w3 h14",
+   "wait": 3,
+   "hold": 14
+  }
+ ],
+ "coins": [],
+ "coinsFromArchive": {
+  "refMonth": "2026-10",
+  "notIn": "2024-07",
+  "limit": 1000,
+  "seed": "nexora-list-1"
+ },
+ "addCoins": [
+  "BTCUSDT"
+ ]
+}

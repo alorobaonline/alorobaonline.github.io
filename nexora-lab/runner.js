@@ -409,6 +409,28 @@ function applyXS(job, per) {
   return names;
 }
 
+// ---------- 12/12: شورت الإدراجات الجديدة (listing decay) — فكرة جديدة ما بتلمس المحرك ----------
+// job.listShort = [{ name, wait (أيام), hold (أيام), btcCtl? }] — لكل عملة أول شمعة 15د إلها بالأرشيف ≥ LAB_START + يوم (يعني انضافت جوّا فترة المختبر):
+// شورت على فتح أول شمعة 4س (شبكة 00:00 UTC) بعد الإدراج + wait يوم، خروج على إغلاق آخر شمعة بعد hold يوم (TIME = taker + انزلاق)، بلا وقف، التمويل محسوب.
+// صفقة ما خلصت مدتها كاملة بالبيانات = ما بتنحسب (ما في نتيجة ناقصة). btcCtl = صف مقارنة: شورت BTC بنفس الدخول والخروج بالزبط (معلومة: هل هو بس بيتا السوق؟).
+// تاريخ الإدراج معروف لحظة الدخول → ما في نظر للمستقبل (الكون نفسه = عملات عايشة بشهر المرجع: تحيّز ضد الفرضية لأنه العملات اللي انشطبت مش فيه).
+function applyList(job, per) {
+  const syms = Object.keys(per), names = [];
+  for (const cfg of job.listShort) {
+    for (const s of syms) { per[s].raw[cfg.name] = []; if (cfg.btcCtl) per[s].raw[cfg.btcCtl] = []; }
+    const H = cfg.hold*96, B = per.BTCUSDT && per.BTCUSDT.D; let n = 0, inc = 0, old = 0;
+    for (const s of syms) { const L0 = LIST_TS[s]; if (!isFinite(L0) || L0 < E.LAB_START + DAY) { old++; continue; }
+      const D = per[s].D, T = Math.ceil((L0 + cfg.wait*DAY)/H4)*H4, i = (T - D.t0)/M15;
+      if (!Number.isInteger(i) || i < 0 || i + H > D.c.length) { inc++; continue; }
+      per[s].raw[cfg.name].push({ d: -1, e: i, x: i + H - 1, rawIn: D.o[i], rawOut: D.c[i + H - 1], why: "TIME" }); n++;
+      if (cfg.btcCtl && B) { const bi = (T - B.t0)/M15; if (Number.isInteger(bi) && bi >= 0 && bi + H <= B.c.length) per.BTCUSDT.raw[cfg.btcCtl].push({ d: -1, e: bi, x: bi + H - 1, rawIn: B.o[bi], rawOut: B.c[bi + H - 1], why: "TIME" }); } }
+    if (cfg.btcCtl) per.BTCUSDT && per.BTCUSDT.raw[cfg.btcCtl].sort((a, z) => a.e - z.e);
+    names.push(cfg.name); if (cfg.btcCtl) names.push(cfg.btcCtl);
+    console.log("listShort", cfg.name, "trades", n, "| not in window/old", old, "| hold not complete", inc);
+  }
+  return names;
+}
+
 // ---------- 07/12: placebo —هل إشارة ⭐S15 (سحب + كسر هيكل) فيها معلومة، ولا الربح من فلتر الترند وطريقة الخروج بس؟ (المحرك ما تغيّر) ----------
 // job.placebo = { from, R, hold, draws, skip: [عملات ما بتنحسب] } — بدون حد slots. لكل صفقة حقيقية: دخول بديل بنفس العملة والاتجاه، مزاح عشوائياً 6..180 شمعة 4س
 // (قبل أو بعد، بنفس الفترة تدريب/اختبار/جديدة)، لازم يمرق بنفس فلتر EMA200، وقفه بنفس عدد الـATR، ونفس الهدف والمدة ونفس حد 15%.
@@ -508,7 +530,11 @@ async function archiveCoins(cfg) {
       if (out.length >= (limit || 100)) break;
       if (skip && skip.has(x)) continue;
       const r = await fetch(`https://data.binance.vision/data/futures/um/monthly/klines/${x}/15m/${x}-15m-${lastMonth}.zip`, { method: "HEAD" }).catch(() => null);
-      if (r && r.ok) out.push(x);
+      if (!(r && r.ok)) continue;
+      if (cfg.notIn) {   // 12/12: بس عملات ما إلها ملف بهالشهر (يعني انضافت بعده) — لفحص الإدراجات الجديدة
+        let r2 = null; for (let k = 0; k < 3 && !r2; k++) r2 = await fetch(`https://data.binance.vision/data/futures/um/monthly/klines/${x}/15m/${x}-15m-${cfg.notIn}.zip`, { method: "HEAD" }).catch(() => null);
+        if (!r2 || r2.status !== 404) continue; }
+      out.push(x);
     }
     return out;
   };
@@ -549,12 +575,14 @@ if (require.main === module) (async () => {
   const t0 = Date.now();
   for (let { id, job, hash, rf } of todo) try {   // كل فحص: بس عملاته واستراتيجياته (أسرع)
     if (job.coinsFromArchive) { job.coins = await archiveCoins(job.coinsFromArchive); console.log("archive coins:", job.coins.length, job.coins.join(",")); }
+    if (job.addCoins) job.coins = [...new Set([...job.coins, ...job.addCoins])];   // 12/12: عملات إضافية (مثلاً BTC لصف المقارنة)
     const sub = await universe(job.coins, strats.filter(s => job.strategies.includes(s.name)), !!job.m5, job.phaseH || 0);
     let body;
     if (job.breadth) { const nm = applyBreadth(job, sub); job = { ...job, strategies: nm, slots: job.slots }; }
     if (job.postF && job.postF.some(f => f.btcVol)) { const lk = job.postF.find(f => f.btcVol).btcVol.lookDays || 180; if (!BTCVOL || BTCVOL.lookDays !== lk) await loadBtcVol(lk); }
     if (job.postF && job.postF.some(f => f.age)) await loadListing(Object.keys(sub));
     if (job.postF) { const nm = applyPostF(job, sub); job = { ...job, strategies: [...job.strategies, ...nm] }; }
+    if (job.listShort) { await loadListing(Object.keys(sub)); const nm = applyList(job, sub); job = { ...job, strategies: [...job.strategies, ...nm] }; }
     if (job.xs) { const nm = applyXS(job, sub); job = { ...job, strategies: [...job.strategies, ...nm] }; }
     if (job.derive) { const nm = applyDerive(job, sub); job = { ...job, strategies: [...job.strategies.filter(n => !/كل الإشارات/.test(n)), ...nm] }; }
     if (job.type === "confirm") {   // دمج: صفقة A بتنحسب بس إذا B فاتحة صفقة بنفس الاتجاه على نفس العملة لحظة الدخول
@@ -584,4 +612,4 @@ if (require.main === module) (async () => {
   console.log("done in", ((Date.now() - t0)/1000).toFixed(0), "s");
 })().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { applyXS, jobPlacebo, jobMulti, klines, funding, E, applyBreadth, applyPostF, buildD, loadBtcVol, btcVol: () => BTCVOL };
+module.exports = { applyList, setListTs: o => { LIST_TS = o; }, applyXS, jobPlacebo, jobMulti, klines, funding, E, applyBreadth, applyPostF, buildD, loadBtcVol, btcVol: () => BTCVOL };
