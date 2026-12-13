@@ -473,6 +473,45 @@ function jobPlacebo(job, per) {
   return lines.join("\n");
 }
 
+// ---------- 13/12: هدف السيولة المقابلة (liqT) على ⭐S15* — بدون تغيير بالمحرك ----------
+// «بركة السيولة المقابلة» لحظة الدخول (شموع 4س مسكّرة بس، شمعة الإشارة s = k−1): أحدث قمة pivot (3/3 صارمة، نفس تعريف S15) مؤكدة (i+3 ≤ s)
+// بآخر look شمعة، ما انكسرت لحد s (كل الـhighs بعدها أوطى منها)، وأعلى من سعر الدخول — للشورت نفس الشي بالقيعان. = أقرب ستوبات فوق السعر ما انلمست.
+// rP = بعدها عن الدخول بوحدات R (R = مسافة الوقف).
+// mode "tgt": الهدف = البركة إذا lo ≤ rP ≤ hi، غير هيك (أو ما في بركة) = R×المخاطرة (نفس الأصل). نفس الوقف ونفس المدة hold — إعادة محاكاة بـ simEntry (نفس ترتيب المحرك).
+// mode "check": نفس المحاكاة بهدف R دايماً — لازم تطابق المحرك 100% (عدد الاختلافات بالـlog لازم 0).
+// mode "room": فلتر بس — تخطّى الصفقة إذا في بركة أقرب من room×R (الخروج نفسه).
+// بعد إعادة المحاكاة: صفقة لاحقة على نفس العملة بتنحسب بس إذا شمعة إشارتها بعد شمعة الخروج الجديدة (زي المحرك). صفقات كان المحرك منعها ما بترجع (تقريب محافظ).
+function liqPool(I, k, d, entry, look) {
+  const s = k - 1, A = d === 1 ? I.H : I.L; let run = -Infinity*d;   // run = أعلى high (لونج) / أوطى low (شورت) بعد i لحد s
+  for (let i = s; i >= Math.max(3, s - look); i--) {
+    if (i + 3 <= s && i + 3 < I.n) { let piv = true; for (let j = i - 3; j <= i + 3; j++) if (j !== i && !((A[i] - A[j])*d > 0)) { piv = false; break; }
+      if (piv && (A[i] - run)*d > 0 && (A[i] - entry)*d > 0) return A[i]; }
+    run = d === 1 ? Math.max(run, A[i]) : Math.min(run, A[i]);
+  }
+  return null;
+}
+function applyLiqT(job, per) {
+  const names = [];
+  for (const c of job.liqT) {
+    let tot = 0, bad = 0, withPool = 0, used = 0, dropped = 0, skipped = 0;
+    for (const s of Object.keys(per)) { const { I16: I } = per[s], raw = per[s].raw[c.from] || [], out = []; let busyBar = -Infinity;
+      for (const t of raw) { const k = t.e/16, risk = Math.abs(t.rawIn - t.stop); tot++;
+        const pool = liqPool(I, k, t.d, t.rawIn, c.look || 120), rP = pool === null ? null : (pool - t.rawIn)*t.d/risk; if (pool !== null) withPool++;
+        if (c.mode === "room") { if (rP !== null && rP < c.room) { skipped++; continue; } out.push(t); continue; }
+        if (k - 1 <= busyBar) { dropped++; continue; }
+        const R = c.mode === "tgt" && rP !== null && rP >= c.lo && rP <= c.hi ? rP : c.R; if (R !== c.R) used++;
+        const z = simEntry(I, k, t.d, risk, R, c.hold); if (!z) { dropped++; continue; }
+        if (c.mode === "check" && (z.x !== t.x || z.why !== t.why || Math.abs(z.rawOut - t.rawOut) > 1e-9*t.rawOut)) bad++;
+        const tgt = t.rawIn + t.d*R*risk; out.push({ ...t, x: z.x, rawOut: z.rawOut, why: z.why, target: tgt, name: c.name }); busyBar = (z.x - 15)/16; }
+      per[s].raw[c.name] = out; }
+    names.push(c.name);
+    console.log(`liqT ${c.name}: trades ${tot} | with pool ${withPool} | pool target used ${used} | room-skipped ${skipped} | dropped (overlap) ${dropped} | check mismatches ${bad}`);
+    LIQT_LOG.push(`# liqT ${c.name} (${c.mode}): صفقات المصدر ${tot} | فيها بركة ${withPool} | هدف البركة انستعمل ${used} | انشالت (room) ${skipped} | انشالت (تداخل) ${dropped}` + (c.mode === "check" ? ` | اختلافات عن المحرك ${bad} (لازم 0)` : ""));
+  }
+  return names;
+}
+let LIQT_LOG = [];
+
 // ---------- نوع 2: اختيار متحرك (شغّل اللي شغال) ----------
 function jobRolling(job, per, coins) {
   const P = Pmain(job), rank = Object.fromEntries(coins.map((c, i) => [c, i])), now = Math.max(...Object.values(per).map(x => x.D.t0 + x.D.c.length*M15));
@@ -584,6 +623,7 @@ if (require.main === module) (async () => {
     if (job.postF) { const nm = applyPostF(job, sub); job = { ...job, strategies: [...job.strategies, ...nm] }; }
     if (job.listShort) { await loadListing(Object.keys(sub)); const nm = applyList(job, sub); job = { ...job, strategies: [...job.strategies, ...nm] }; }
     if (job.xs) { const nm = applyXS(job, sub); job = { ...job, strategies: [...job.strategies, ...nm] }; }
+    LIQT_LOG = []; if (job.liqT) { const nm = applyLiqT(job, sub); job = { ...job, strategies: [...job.strategies, ...nm] }; }
     if (job.derive) { const nm = applyDerive(job, sub); job = { ...job, strategies: [...job.strategies.filter(n => !/كل الإشارات/.test(n)), ...nm] }; }
     if (job.type === "confirm") {   // دمج: صفقة A بتنحسب بس إذا B فاتحة صفقة بنفس الاتجاه على نفس العملة لحظة الدخول
       const names = [];
@@ -593,6 +633,7 @@ if (require.main === module) (async () => {
       body = jobMulti({ ...job, strategies: [...new Set(job.pairs.flatMap(p => p))].concat(names), select: true, selectOnly: names }, sub, job.coins);
     } else body = job.type === "rolling" ? jobRolling(job, sub, job.coins) : jobMulti(job, sub, job.coins);
     if (job.placebo) body += "\n" + jobPlacebo(job, sub);
+    if (LIQT_LOG.length) body += "\n" + LIQT_LOG.join("\n") + "\n";
     const head = `NEXORA LAB (GitHub) | ${id} | ${new Date().toISOString()} | hash=${hash} | engine=${engineHash} | coins ${Object.keys(sub).length} | slots ${job.slots || 10} | taker 0.05% maker 0.02% slip 0.01% | $${job.notional || 200}/trade | periods: train<${new Date(E.LAB_SPLIT).toISOString().slice(0,10)}, test<${new Date(E.LAB_END).toISOString().slice(0,10)}, fresh after\n`;
     fs.writeFileSync(rf, head + body + "\n"); console.log("wrote", rf);
     if (job.type !== "rolling" && LAST_SUM) {   // ملخص للمنصة: حكم كل استراتيجية
@@ -612,4 +653,4 @@ if (require.main === module) (async () => {
   console.log("done in", ((Date.now() - t0)/1000).toFixed(0), "s");
 })().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { applyList, setListTs: o => { LIST_TS = o; }, applyXS, jobPlacebo, jobMulti, klines, funding, E, applyBreadth, applyPostF, buildD, loadBtcVol, btcVol: () => BTCVOL };
+module.exports = { applyLiqT, liqPool, applyList, setListTs: o => { LIST_TS = o; }, applyXS, jobPlacebo, jobMulti, klines, funding, E, applyBreadth, applyPostF, buildD, loadBtcVol, btcVol: () => BTCVOL };
