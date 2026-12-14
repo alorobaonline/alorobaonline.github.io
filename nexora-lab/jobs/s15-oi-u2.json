@@ -1,0 +1,165 @@
+{
+ "type": "multi",
+ "slots": 10,
+ "notional": 200,
+ "priority": 99,
+ "strategies": [],
+ "variants": [
+  {
+   "base": "S15 Sweep+MSS V2 4h",
+   "R": 2.5,
+   "hold": 40,
+   "sb": 0.25,
+   "maxRisk": 0.15,
+   "name": "S15* بدون وقف أبعد من 15%"
+  }
+ ],
+ "coins": [
+  "RSRUSDT",
+  "ZILUSDT",
+  "IOTAUSDT",
+  "NEOUSDT",
+  "QTUMUSDT",
+  "ONTUSDT",
+  "ZRXUSDT",
+  "BATUSDT",
+  "ENJUSDT",
+  "CELOUSDT",
+  "ROSEUSDT",
+  "MINAUSDT",
+  "FLOWUSDT",
+  "KSMUSDT",
+  "ICXUSDT",
+  "IOSTUSDT",
+  "ANKRUSDT",
+  "SKLUSDT",
+  "STORJUSDT",
+  "HOTUSDT",
+  "RVNUSDT",
+  "ONEUSDT",
+  "CELRUSDT",
+  "COTIUSDT",
+  "DASHUSDT",
+  "WOOUSDT",
+  "GMTUSDT",
+  "LRCUSDT",
+  "MASKUSDT",
+  "MAGICUSDT",
+  "SSVUSDT",
+  "IDUSDT",
+  "ARKMUSDT",
+  "CYBERUSDT",
+  "BIGTIMEUSDT",
+  "POLYXUSDT",
+  "PYTHUSDT",
+  "JTOUSDT",
+  "ACEUSDT",
+  "XAIUSDT",
+  "MANTAUSDT",
+  "ALTUSDT",
+  "DYMUSDT",
+  "PIXELUSDT",
+  "PORTALUSDT",
+  "AEVOUSDT",
+  "WUSDT",
+  "SAGAUSDT",
+  "OMNIUSDT",
+  "REZUSDT",
+  "BBUSDT",
+  "IOUSDT",
+  "ZKUSDT",
+  "LISTAUSDT",
+  "BANANAUSDT",
+  "DOGSUSDT",
+  "NEIROUSDT",
+  "GOATUSDT",
+  "MOODENGUSDT",
+  "GRASSUSDT",
+  "DRIFTUSDT",
+  "ACTUSDT",
+  "MEUSDT",
+  "PENGUUSDT",
+  "USUALUSDT",
+  "AIXBTUSDT",
+  "CGPTUSDT",
+  "LAYERUSDT",
+  "ANIMEUSDT",
+  "QNTUSDT",
+  "AXLUSDT",
+  "API3USDT",
+  "BANDUSDT",
+  "YFIUSDT",
+  "UMAUSDT",
+  "LPTUSDT",
+  "SXPUSDT",
+  "TWTUSDT",
+  "CFXUSDT",
+  "AGLDUSDT",
+  "ARPAUSDT",
+  "CHRUSDT",
+  "NKNUSDT",
+  "RLCUSDT",
+  "C98USDT",
+  "DUSKUSDT",
+  "TRBUSDT",
+  "LQTYUSDT",
+  "JOEUSDT",
+  "ACHUSDT",
+  "RDNTUSDT",
+  "EDUUSDT",
+  "SUPERUSDT",
+  "USTCUSDT",
+  "METISUSDT",
+  "MAVUSDT",
+  "NTRNUSDT",
+  "BICOUSDT",
+  "BNTUSDT",
+  "ZETAUSDT",
+  "AIUSDT",
+  "NFPUSDT",
+  "TNSRUSDT"
+ ],
+ "note": "14/12 (daily run): NEW IDEA, PRE-REGISTERED before any result. First use of OPEN INTEREST (Binance archive futures/um/daily/metrics, 5-min snapshots) — positioning/liquidation data, never used in any NEXORA test. Mechanism: S15 trades a sweep of resting stops then a structure break. If OI FELL during the 4h sweep bar, the sweep flushed positions (stops/liquidations actually closed) -> fuel exhausted -> reversal more likely real. If OI ROSE, new positions opened into the break (breakout interest) -> sweep more likely a true breakout -> S15 loses. MEASURE (runner postF oi, engine unchanged): sweep bar = the 4h bar holding the sweep extreme (same bar as s15-sweepvol: lowest low for longs / highest high for shorts in the 96 15m bars before entry, must be closed before entry). oiChg = OI(last snapshot <= bar end - 5min) / OI(last snapshot <= bar start) - 1, 10-min tolerance; no lookahead. Trades without OI data count in no row. ROWS: C0 = S15* restricted to trades WITH OI data (fair control). D1 oiChg<0 (PRIMARY), D2 oiChg<-0.5%, D3 oiChg<+0.5% (neighbours). U oiChg>=0 (info only, complement of D1, never selectable). UNIVERSES r + u2..u5 (same coins as s15-oos6/s15-liqt), slots 10, $200, taker+slip. DECISION (pooled over the 5 universes): choose among D1..D3 the best pooled TRAIN PF; accept only if (1) pooled train AND test PF>1.1, (2) pooled fresh net>=0, (3) its PF beats C0 on pooled train AND pooled test, (4) >=2 of the 3 D rows beat C0 pooled train PF (plateau), (5) its test PF beats C0 test PF in >=3 of 5 universes. Filters cut trades, so compare PF and gross/trade, and report net. Caveats: 3 selectable rows = multiple-testing risk; OI is aggregated across Binance accounts only (not all exchanges); skipped trades free slots (portfolio rebuilt per row); gross/trade vs ~0.24$ fees+slip on $200 reported. [sha256 of RULE: d741cf74a70ef532]",
+ "postF": [
+  {
+   "from": "S15* بدون وقف أبعد من 15%",
+   "name": "C0 S15* (الصفقات اللي إلها بيانات OI)",
+   "oi": {
+    "has": true
+   }
+  },
+  {
+   "from": "S15* بدون وقف أبعد من 15%",
+   "name": "D1 S15* الـOI نزل بشمعة السحب",
+   "oi": {
+    "lt": 0
+   }
+  },
+  {
+   "from": "S15* بدون وقف أبعد من 15%",
+   "name": "D2 S15* الـOI نزل >0.5% بشمعة السحب",
+   "oi": {
+    "lt": -0.005
+   }
+  },
+  {
+   "from": "S15* بدون وقف أبعد من 15%",
+   "name": "D3 S15* الـOI ما طلع >0.5% بشمعة السحب",
+   "oi": {
+    "lt": 0.005
+   }
+  },
+  {
+   "from": "S15* بدون وقف أبعد من 15%",
+   "name": "U S15* الـOI طلع بشمعة السحب (معلومة)",
+   "oi": {
+    "ge": 0
+   }
+  }
+ ],
+ "selectOnly": [
+  "D1 S15* الـOI نزل بشمعة السحب",
+  "D2 S15* الـOI نزل >0.5% بشمعة السحب",
+  "D3 S15* الـOI ما طلع >0.5% بشمعة السحب"
+ ]
+}

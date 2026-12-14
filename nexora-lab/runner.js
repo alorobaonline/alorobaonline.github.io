@@ -336,6 +336,41 @@ function liqUsd(D, t) {
 // 06/12: age = { ge: أيام } أو { lt: أيام } — عمر العملة على بايننس فيوتشر لحظة الدخول = وقت الدخول − أول شمعة 15د بالأرشيف.
 // الأرشيف بيتحمّل من 400 يوم قبل LAB_START: إذا العملة كان إلها بيانات من وقتها → «قديمة» (عمرها ≥ 400 يوم عند أول صفقة ممكنة).
 // تاريخ الإدراج معروف قبل الدخول → ما في نظر للمستقبل. كل صفقة بتنحسب بصف واحد بالزبط (ما في null).
+// 14/12: oi = { lt: x } أو { ge: x } أو { has: true } — تغيّر الـOpen Interest (أرشيف بايننس اليومي futures/um/daily/metrics، لقطة كل 5 دقايق)
+// خلال شمعة السحب نفسها (نفس شمعة الـ4س تبع sweepVolR: فيها طرف السحب بآخر 96 شمعة 15د قبل الدخول، ولازم تكون مسكّرة قبل e).
+// oiChg = OI(آخر لقطة ≤ نهاية الشمعة − 5د) ÷ OI(آخر لقطة ≤ بدايتها) − 1، نافذة سماح 10د. ما في نظر للمستقبل (كله قبل e).
+// بيانات ناقصة = null → الصفقة ما بتنحسب بأي صف (وصف «has» = المرجع العادل: S15* بس الصفقات اللي إلها بيانات OI).
+const M5MS = 300000; let OIMAP = {}, POSTF_LOG = [];
+function sweepBarOf(D, t) {
+  const e = t.e, w = 96, arr = t.d === 1 ? D.l : D.h, sd = t.d === 1 ? 1 : -1;
+  if (e - w < 0) return null;
+  let j = e - w; for (let k = e - w; k < e; k++) if ((arr[j] - arr[k])*sd > 0) j = k;
+  const bs = j - Math.round(((D.t0 + j*M15) % H4)/M15);
+  return bs < 0 || bs + 16 > e ? null : bs;
+}
+const oiAt = (m, ts) => { ts = Math.floor(ts/M5MS)*M5MS; for (let k = 0; k <= 2; k++) { const v = m.get(ts - k*M5MS); if (v > 0) return v; } return null; };
+function oiChg(sym, D, t) {
+  const bs = sweepBarOf(D, t), m = OIMAP[sym]; if (bs === null || !m) return null;
+  const a = D.t0 + bs*M15, x = oiAt(m, a), y = oiAt(m, a + H4 - M5MS);
+  return x && y ? y/x - 1 : null;
+}
+function parseMetrics(rows, m) { for (const r of rows) { const ts = /^\d+$/.test(r[0]) ? +r[0] : Date.parse(r[0].trim().replace(" ", "T") + "Z"), v = +r[2];
+  if (isFinite(ts) && v > 0) m.set(Math.round(ts/M5MS)*M5MS, v); } }
+async function loadOI(per, from) {
+  const need = []; let nT = 0;
+  for (const s of Object.keys(per)) { const D = per[s].D, days = new Set();
+    for (const t of (per[s].raw[from] || [])) { const bs = sweepBarOf(D, t); if (bs === null) continue; nT++; const a = D.t0 + bs*M15;
+      days.add(new Date(a).toISOString().slice(0, 10)); days.add(new Date(a + H4 - M5MS).toISOString().slice(0, 10)); }
+    for (const ds of days) need.push([s, ds]); }
+  let ok = 0, miss = 0, fail = 0; const q = [...need];
+  await Promise.all(Array.from({ length: 16 }, async () => { while (q.length) { const [s, ds] = q.shift(), dir = path.join(DATA, "metrics", s); fs.mkdirSync(dir, { recursive: true });
+    const f = path.join(dir, `${ds}.zip`);
+    try { if (await dl(`https://data.binance.vision/data/futures/um/daily/metrics/${s}/${s}-metrics-${ds}.zip`, f, true)) { parseMetrics(readZipCsv(f), OIMAP[s] = OIMAP[s] || new Map()); ok++; } else miss++; }
+    catch (e) { fail++; } } }));
+  let has = 0; for (const s of Object.keys(per)) for (const t of (per[s].raw[from] || [])) if (oiChg(s, per[s].D, t) !== null) has++;
+  const msg = `# OI (metrics): أيام مطلوبة ${need.length} | نزلت ${ok} | مش بالأرشيف ${miss} | فشل تنزيل ${fail} | صفقات المصدر مع شمعة سحب ${nT} | إلها OI ${has}`;
+  console.log(msg); POSTF_LOG.push(msg);
+}
 let LIST_TS = {};
 async function loadListing(syms) {
   const from = E.LAB_START - 400*DAY;
@@ -357,6 +392,7 @@ function applyPostF(job, per) {
         if (f.btcVol) { const r = BTCVOL.at(D.t0 + t.e*M15); return r !== null && r === f.btcVol.mode; }
         if (f.volSweep) { const r = sweepVolR(D, t); return r !== null && (f.volSweep.ge !== undefined ? r >= f.volSweep.ge : r < f.volSweep.lt); }
         if (f.age) { const a = (D.t0 + t.e*M15 - LIST_TS[s])/DAY; return f.age.ge !== undefined ? a >= f.age.ge : a < f.age.lt; }
+        if (f.oi) { const r = oiChg(s, D, t); if (r === null) return false; return f.oi.has ? true : f.oi.ge !== undefined ? r >= f.oi.ge : r < f.oi.lt; }
         if (f.liq) { const q = liqUsd(D, t); return q !== null && (f.liq.ge !== undefined ? q >= f.liq.ge : q < f.liq.lt); }
         if (f.major) { const mj = majorSweep(D, t, f.major.days); return f.major.mode === "skip" ? !mj : mj; }
         if (f.lossCool) { const p = j > 0 ? raw[j-1] : null; return !(p && p.why === "INIT_STOP" && t.e - (p.x + 1) < f.lossCool*16); }
@@ -620,6 +656,7 @@ if (require.main === module) (async () => {
     if (job.breadth) { const nm = applyBreadth(job, sub); job = { ...job, strategies: nm, slots: job.slots }; }
     if (job.postF && job.postF.some(f => f.btcVol)) { const lk = job.postF.find(f => f.btcVol).btcVol.lookDays || 180; if (!BTCVOL || BTCVOL.lookDays !== lk) await loadBtcVol(lk); }
     if (job.postF && job.postF.some(f => f.age)) await loadListing(Object.keys(sub));
+    POSTF_LOG = []; if (job.postF && job.postF.some(f => f.oi)) await loadOI(sub, job.postF.find(f => f.oi).from);
     if (job.postF) { const nm = applyPostF(job, sub); job = { ...job, strategies: [...job.strategies, ...nm] }; }
     if (job.listShort) { await loadListing(Object.keys(sub)); const nm = applyList(job, sub); job = { ...job, strategies: [...job.strategies, ...nm] }; }
     if (job.xs) { const nm = applyXS(job, sub); job = { ...job, strategies: [...job.strategies, ...nm] }; }
@@ -633,6 +670,7 @@ if (require.main === module) (async () => {
       body = jobMulti({ ...job, strategies: [...new Set(job.pairs.flatMap(p => p))].concat(names), select: true, selectOnly: names }, sub, job.coins);
     } else body = job.type === "rolling" ? jobRolling(job, sub, job.coins) : jobMulti(job, sub, job.coins);
     if (job.placebo) body += "\n" + jobPlacebo(job, sub);
+    if (POSTF_LOG.length) body += "\n" + POSTF_LOG.join("\n") + "\n";
     if (LIQT_LOG.length) body += "\n" + LIQT_LOG.join("\n") + "\n";
     const head = `NEXORA LAB (GitHub) | ${id} | ${new Date().toISOString()} | hash=${hash} | engine=${engineHash} | coins ${Object.keys(sub).length} | slots ${job.slots || 10} | taker 0.05% maker 0.02% slip 0.01% | $${job.notional || 200}/trade | periods: train<${new Date(E.LAB_SPLIT).toISOString().slice(0,10)}, test<${new Date(E.LAB_END).toISOString().slice(0,10)}, fresh after\n`;
     fs.writeFileSync(rf, head + body + "\n"); console.log("wrote", rf);
@@ -653,4 +691,4 @@ if (require.main === module) (async () => {
   console.log("done in", ((Date.now() - t0)/1000).toFixed(0), "s");
 })().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { applyLiqT, liqPool, applyList, setListTs: o => { LIST_TS = o; }, applyXS, jobPlacebo, jobMulti, klines, funding, E, applyBreadth, applyPostF, buildD, loadBtcVol, btcVol: () => BTCVOL };
+module.exports = { oiChg, sweepBarOf, parseMetrics, setOI: o => { OIMAP = o; }, applyLiqT, liqPool, applyList, setListTs: o => { LIST_TS = o; }, applyXS, jobPlacebo, jobMulti, klines, funding, E, applyBreadth, applyPostF, buildD, loadBtcVol, btcVol: () => BTCVOL };
