@@ -389,6 +389,7 @@ function applyPostF(job, per) {
     for (const s of syms) { const D = per[s].D, raw = per[s].raw[f.from] || [];
       per[s].raw[f.name] = raw.filter((t, j) => {
         if (f.cluster) { const c = cnt.get((D.t0 + t.e*M15) + "|" + t.d) || 1; return f.cluster.mode === "only" ? c >= f.cluster.ge : c < f.cluster.ge; }
+        if (f.side) return t.d === f.side;   // 15/12: side = 1 لونج بس / -1 شورت بس (فصل الاتجاه، معروف لحظة الدخول)
         if (f.btcVol) { const r = BTCVOL.at(D.t0 + t.e*M15); return r !== null && r === f.btcVol.mode; }
         if (f.volSweep) { const r = sweepVolR(D, t); return r !== null && (f.volSweep.ge !== undefined ? r >= f.volSweep.ge : r < f.volSweep.lt); }
         if (f.age) { const a = (D.t0 + t.e*M15 - LIST_TS[s])/DAY; return f.age.ge !== undefined ? a >= f.age.ge : a < f.age.lt; }
