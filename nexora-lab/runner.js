@@ -670,7 +670,7 @@ if (require.main === module) (async () => {
           r[nm] = (r[A] || []).filter(a => bt.some(b => b.d === a.d && b.e <= a.e && a.e <= b.x)); } }
       body = jobMulti({ ...job, strategies: [...new Set(job.pairs.flatMap(p => p))].concat(names), select: true, selectOnly: names }, sub, job.coins);
     } else body = job.type === "rolling" ? jobRolling(job, sub, job.coins) : jobMulti(job, sub, job.coins);
-    if (job.placebo) body += "\n" + jobPlacebo(job, sub);
+    if (job.placebo) for (const c of [].concat(job.placebo)) body += "\n" + jobPlacebo({ ...job, placebo: c }, sub);   // 16/12: placebo ممكن يكون مصفوفة (كل عنصر = فحص لحاله؛ عنصر واحد = نفس الأصل بالزبط)
     if (POSTF_LOG.length) body += "\n" + POSTF_LOG.join("\n") + "\n";
     if (LIQT_LOG.length) body += "\n" + LIQT_LOG.join("\n") + "\n";
     const head = `NEXORA LAB (GitHub) | ${id} | ${new Date().toISOString()} | hash=${hash} | engine=${engineHash} | coins ${Object.keys(sub).length} | slots ${job.slots || 10} | taker 0.05% maker 0.02% slip 0.01% | $${job.notional || 200}/trade | periods: train<${new Date(E.LAB_SPLIT).toISOString().slice(0,10)}, test<${new Date(E.LAB_END).toISOString().slice(0,10)}, fresh after\n`;
